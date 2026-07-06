@@ -1,0 +1,57 @@
+Power on
+    │
+    ▼
+PumpStateMachine boots → IDLE
+    │
+    │   User sends "SET_RATE 5000 25"
+    ▼
+CommandParser → ParsedCommand{SET_RATE, 5000, 25}
+    │
+    ▼
+handleCommand() → doSetRate()
+    │              stores vol=5000, speed=25
+    │              resets VolumeTracker
+    ▼
+stays IDLE
+
+    │   User sends "START"
+    ▼
+doStart() → PRIMING → auto → INFUSING
+    │
+    ▼
+startStepperTimer() fires every 133µs
+    │
+    ▼
+stepperTick() → VolumeTracker.tick()
+    │              counts steps → uL
+    │
+    ▼ (when delivered == 5000 uL)
+VolumeTracker returns true
+    │
+    ▼
+transitionTo(COMPLETE)
+stopStepperTimer()
+
+
+    │   During INFUSING, user sends "blockage"
+    ▼
+doBlockage() → OCCLUSION_ALARM
+    │           VolumeTracker.freeze()
+    │           AlarmManager.triggerAlarm()
+    │                  │
+    │           ┌──────┴───────┐
+    │           ▼              ▼
+    │       LED ON         Buzzer ON
+    │
+    │   User sends "resolved"
+    ▼
+doResolved() → INFUSING
+    │           AlarmManager.clearAlarm()
+    │                  │
+    │           ┌──────┴───────┐
+    │           ▼              ▼
+    │       LED OFF        Buzzer OFF
+    │           VolumeTracker.resume()
+    ▼
+startStepperTimer() restarts
+continues from saved step count

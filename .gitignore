@@ -1,0 +1,10 @@
+build/
+.vscode/
+.idea/
+*.o
+*.a
+*.elf
+*.bin
+*.hex
+*.log
+*.swp

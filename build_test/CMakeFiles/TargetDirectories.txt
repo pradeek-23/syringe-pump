@@ -1,0 +1,3 @@
+/home/pradeek-inc-5827/zephyrproject/syringe_pump/build_test/CMakeFiles/syringe_pump_tests.dir
+/home/pradeek-inc-5827/zephyrproject/syringe_pump/build_test/CMakeFiles/edit_cache.dir
+/home/pradeek-inc-5827/zephyrproject/syringe_pump/build_test/CMakeFiles/rebuild_cache.dir

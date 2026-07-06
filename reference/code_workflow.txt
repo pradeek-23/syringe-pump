@@ -1,0 +1,453 @@
+╔══════════════════════════════════════════════════════════╗
+║              POWER ON — Board boots                      ║
+║              Zephyr RTOS starts                          ║
+║              main() is called                            ║
+╚══════════════════════════════════════════════════════════╝
+                         │
+                         ▼
+┌─────────────────────────────────────────────────────────┐
+│  main() — object creation (no heap, no malloc)          │
+│                                                         │
+│  static VolumeTracker    g_tracker(0, 0)                │
+│  static AlarmManager     g_alarmManager                 │
+│  static LEDNotifier      g_led                          │
+│  static BuzzerNotifier   g_buzzer                       │
+│  static PumpStateMachine g_pump(g_tracker,g_alarmMgr)   │
+│  static CommandParser    g_parser                       │
+└─────────────────────────────────────────────────────────┘
+                         │
+                         ▼
+┌─────────────────────────────────────────────────────────┐
+│  main() — setup                                         │
+│                                                         │
+│  g_alarmManager.addObserver(&g_led)                     │
+│  g_alarmManager.addObserver(&g_buzzer)                  │
+│                                                         │
+│  AlarmManager observer list:                            │
+│    slot[0] = &g_led                                     │
+│    slot[1] = &g_buzzer                                  │
+│                                                         │
+│  setupStepperPins()                                     │
+│    PB6 = STEP  → OUTPUT                                 │
+│    PB7 = DIR   → OUTPUT (HIGH = forward)                │
+│    PB8 = EN    → OUTPUT (LOW  = motor off for now)      │
+└─────────────────────────────────────────────────────────┘
+                         │
+                         ▼
+┌─────────────────────────────────────────────────────────┐
+│  PumpStateMachine constructor                           │
+│                                                         │
+│  m_state        = IDLE                                  │
+│  m_targetVolume = 0                                     │
+│  m_targetSpeed  = 0                                     │
+│  m_rateSet      = false                                 │
+└─────────────────────────────────────────────────────────┘
+                         │
+                         ▼
+               ╔═════════════════╗
+               ║   STATE: IDLE   ║
+               ║  Waiting...     ║
+               ╚═════════════════╝
+                         │
+                         ▼
+┌─────────────────────────────────────────────────────────┐
+│  main() — infinite loop starts                          │
+│                                                         │
+│  while(true)                                            │
+│  {                                                      │
+│      uart_poll_in() ← waiting for UART byte             │
+│      if byte arrived → g_parser.feed(byte)              │
+│      if feed() == true → parse() → handleCommand()      │
+│      k_msleep(1)                                        │
+│  }                                                      │
+└─────────────────────────────────────────────────────────┘
+                         │
+                         │
+════════════════════════════════════════════════════════════
+  USER SENDS:  "SET_RATE 5000 25\n"
+════════════════════════════════════════════════════════════
+                         │
+                         ▼
+┌─────────────────────────────────────────────────────────┐
+│  CommandParser.feed() — byte by byte                    │
+│                                                         │
+│  feed('S') → false                                      │
+│  feed('E') → false                                      │
+│  feed('T') → false                                      │
+│  feed('_') → false                                      │
+│  feed('R') → false                                      │
+│  feed('A') → false                                      │
+│  feed('T') → false                                      │
+│  feed('E') → false                                      │
+│  feed(' ') → false                                      │
+│  feed('5') → false                                      │
+│  feed('0') → false                                      │
+│  feed('0') → false                                      │
+│  feed('0') → false                                      │
+│  feed(' ') → false                                      │
+│  feed('2') → false                                      │
+│  feed('5') → false                                      │
+│  feed('\n')→ TRUE ← line complete!                      │
+└─────────────────────────────────────────────────────────┘
+                         │
+                         ▼
+┌─────────────────────────────────────────────────────────┐
+│  CommandParser.parse()                                  │
+│                                                         │
+│  buffer = "SET_RATE 5000 25"                            │
+│                                                         │
+│  startsWith("SET_RATE ") → TRUE                         │
+│  extractInt(9)  → 5000   (volume)                       │
+│  extractInt(14) → 25     (speed)                        │
+│                                                         │
+│  returns ParsedCommand {                                │
+│      type   = SET_RATE                                  │
+│      volume = 5000                                      │
+│      speed  = 25                                        │
+│  }                                                      │
+│                                                         │
+│  parser.reset() → buffer wiped                          │
+└─────────────────────────────────────────────────────────┘
+                         │
+                         ▼
+┌─────────────────────────────────────────────────────────┐
+│  PumpStateMachine.handleCommand()                       │
+│                                                         │
+│  cmd.type == SET_RATE → doSetRate(5000, 25)             │
+│                                                         │
+│  doSetRate():                                           │
+│    m_targetVolume = 5000                                │
+│    m_targetSpeed  = 25                                  │
+│    m_rateSet      = true                                │
+│    g_tracker.reset(5000, 25)                            │
+│      → m_stepCount = 0                                  │
+│      → m_targetUL  = 5000                               │
+│      → m_speed     = 25                                 │
+│      → m_frozen    = false                              │
+│      → m_complete  = false                              │
+│    transitionTo(IDLE)                                   │
+└─────────────────────────────────────────────────────────┘
+                         │
+                         ▼
+               ╔═════════════════╗
+               ║   STATE: IDLE   ║
+               ║  rate is set    ║
+               ║  waiting START  ║
+               ╚═════════════════╝
+                         │
+                         │
+════════════════════════════════════════════════════════════
+  USER SENDS:  "START\n"
+════════════════════════════════════════════════════════════
+                         │
+                         ▼
+┌─────────────────────────────────────────────────────────┐
+│  CommandParser.feed() + parse()                         │
+│                                                         │
+│  buffer = "START"                                       │
+│  equals("START") → TRUE                                 │
+│  returns ParsedCommand { type = START }                 │
+└─────────────────────────────────────────────────────────┘
+                         │
+                         ▼
+┌─────────────────────────────────────────────────────────┐
+│  PumpStateMachine.handleCommand()                       │
+│                                                         │
+│  cmd.type == START → doStart()                          │
+│                                                         │
+│  doStart():                                             │
+│    m_state == IDLE?  → YES                              │
+│    m_rateSet == true? → YES                             │
+│    transitionTo(PRIMING)                                │
+└─────────────────────────────────────────────────────────┘
+                         │
+                         ▼
+            ╔══════════════════════╗
+            ║   STATE: PRIMING     ║
+            ║  onEnterPriming()    ║
+            ║  auto → INFUSING     ║
+            ╚══════════════════════╝
+                         │
+                         ▼ (immediate auto transition)
+┌─────────────────────────────────────────────────────────┐
+│  onEnterPriming()                                       │
+│    transitionTo(INFUSING)  ← auto, no command needed    │
+│                                                         │
+│  onEnterInfusing()                                      │
+│    g_tracker.resume()  → m_frozen = false               │
+└─────────────────────────────────────────────────────────┘
+                         │
+                         ▼
+            ╔══════════════════════╗
+            ║  STATE: INFUSING     ║
+            ║  motor running       ║
+            ╚══════════════════════╝
+                         │
+                         ▼
+┌─────────────────────────────────────────────────────────┐
+│  main() — startStepperTimer()                           │
+│                                                         │
+│  stepsPerSecond = (25 × 1000 × 18) / 60 = 7500         │
+│  periodUs       = 1000000 / 7500 = 133 µs               │
+│                                                         │
+│  k_timer_start(every 133 µs)                            │
+│  EN pin → HIGH  (motor enabled)                         │
+│  DIR pin → HIGH (forward direction)                     │
+└─────────────────────────────────────────────────────────┘
+                         │
+                         ▼
+┌─────────────────────────────────────────────────────────┐
+│  stepper_timer_handler() — fires every 133 µs           │
+│                                                         │
+│  STEP pin → HIGH                                        │
+│  wait 2 µs                                              │
+│  STEP pin → LOW     ← one microstep done                │
+│                                                         │
+│  g_pump.stepperTick()                                   │
+│    → g_tracker.tick()                                   │
+│         m_stepCount++                                   │
+│         onStepTaken()  (empty in base class)            │
+│         delivered = stepCount / 18                      │
+│         stepCount >= 5000×18 = 90000? → NO → false      │
+│    → returns false → keep going                         │
+└─────────────────────────────────────────────────────────┘
+                         │
+            (repeats every 133 µs — 90000 times)
+                         │
+                         ▼
+┌─────────────────────────────────────────────────────────┐
+│  stepper_timer_handler() — 90000th tick                 │
+│                                                         │
+│  g_pump.stepperTick()                                   │
+│    → g_tracker.tick()                                   │
+│         m_stepCount = 90000                             │
+│         90000 >= 90000 → TRUE                           │
+│         m_complete = true                               │
+│         returns TRUE                                    │
+│    → done == true                                       │
+│    → transitionTo(COMPLETE)                             │
+└─────────────────────────────────────────────────────────┘
+                         │
+                         ▼
+            ╔══════════════════════╗
+            ║  STATE: COMPLETE     ║
+            ║  full dose delivered ║
+            ╚══════════════════════╝
+                         │
+                         ▼
+┌─────────────────────────────────────────────────────────┐
+│  main() detects state == COMPLETE                       │
+│    stopStepperTimer()                                   │
+│    EN pin → LOW  (motor disabled)                       │
+│    uart_println("STATUS: complete")                     │
+└─────────────────────────────────────────────────────────┘
+
+
+════════════════════════════════════════════════════════════
+  BLOCKAGE SCENARIO
+  (happens during INFUSING before dose is complete)
+════════════════════════════════════════════════════════════
+
+            ╔══════════════════════╗
+            ║  STATE: INFUSING     ║
+            ║  say 2500 uL done    ║
+            ║  2500 uL remaining   ║
+            ╚══════════════════════╝
+                         │
+                         │  USER SENDS: "blockage\n"
+                         ▼
+┌─────────────────────────────────────────────────────────┐
+│  CommandParser.parse()                                  │
+│    equals("blockage") → TRUE                            │
+│    returns ParsedCommand { type = BLOCKAGE }            │
+└─────────────────────────────────────────────────────────┘
+                         │
+                         ▼
+┌─────────────────────────────────────────────────────────┐
+│  PumpStateMachine.handleCommand()                       │
+│    cmd.type == BLOCKAGE → doBlockage()                  │
+│                                                         │
+│  doBlockage():                                          │
+│    m_state == INFUSING? → YES                           │
+│    transitionTo(OCCLUSION_ALARM)                        │
+│                                                         │
+│  onEnterOcclusionAlarm():                               │
+│    g_tracker.freeze()                                   │
+│      → m_frozen = true                                  │
+│      → m_stepCount SAVED (not reset!)                   │
+│      → delivered = 2500 uL preserved                    │
+│    g_alarmMgr.triggerAlarm()                            │
+│      → loops observers:                                 │
+│          g_led.onAlarm()    → LED  pin HIGH → LED ON    │
+│          g_buzzer.onAlarm() → PWM pulse → BUZZER ON     │
+└─────────────────────────────────────────────────────────┘
+                         │
+                         ▼
+        ╔════════════════════════════╗
+        ║  STATE: OCCLUSION_ALARM    ║
+        ║  motor stopped             ║
+        ║  LED ON, Buzzer ON         ║
+        ║  2500 uL saved in tracker  ║
+        ╚════════════════════════════╝
+                         │
+                         │  USER SENDS: "resolved\n"
+                         ▼
+┌─────────────────────────────────────────────────────────┐
+│  CommandParser.parse()                                  │
+│    equals("resolved") → TRUE                            │
+│    returns ParsedCommand { type = RESOLVED }            │
+└─────────────────────────────────────────────────────────┘
+                         │
+                         ▼
+┌─────────────────────────────────────────────────────────┐
+│  PumpStateMachine.handleCommand()                       │
+│    cmd.type == RESOLVED → doResolved()                  │
+│                                                         │
+│  doResolved():                                          │
+│    m_state == OCCLUSION_ALARM? → YES                    │
+│    g_alarmMgr.clearAlarm()                              │
+│      → loops observers:                                 │
+│          g_led.onAlarmCleared()    → LED  pin LOW → OFF │
+│          g_buzzer.onAlarmCleared() → PWM pulse 0 → OFF  │
+│    transitionTo(INFUSING)                               │
+│                                                         │
+│  onEnterInfusing():                                     │
+│    g_tracker.resume()                                   │
+│      → m_frozen = false                                 │
+│      → m_stepCount still = 45000 (2500 uL)              │
+│      → continues from exactly where it stopped          │
+└─────────────────────────────────────────────────────────┘
+                         │
+                         ▼
+            ╔══════════════════════╗
+            ║  STATE: INFUSING     ║
+            ║  LED OFF             ║
+            ║  Buzzer OFF          ║
+            ║  resumes from 2500uL ║
+            ╚══════════════════════╝
+                         │
+                         ▼
+┌─────────────────────────────────────────────────────────┐
+│  main() — startStepperTimer() restarts                  │
+│  stepper continues from step 45000                      │
+│  counts up to 90000 (5000 uL target)                    │
+│  remaining 2500 uL delivered                            │
+└─────────────────────────────────────────────────────────┘
+                         │
+                         ▼
+            ╔══════════════════════╗
+            ║  STATE: COMPLETE     ║
+            ║  5000 uL delivered   ║
+            ╚══════════════════════╝
+
+
+════════════════════════════════════════════════════════════
+  PAUSE / RESUME SCENARIO
+════════════════════════════════════════════════════════════
+
+            ╔══════════════════════╗
+            ║  STATE: INFUSING     ║
+            ╚══════════════════════╝
+                         │
+                         │  USER SENDS: "PAUSE\n"
+                         ▼
+┌─────────────────────────────────────────────────────────┐
+│  doBlockage():                                          │
+│  doPause():                                             │
+│    m_state == INFUSING? → YES                           │
+│    transitionTo(PAUSED)                                 │
+│                                                         │
+│  onEnterPaused():                                       │
+│    g_tracker.freeze()   ← step count saved              │
+│    stopStepperTimer()   ← motor stops                   │
+└─────────────────────────────────────────────────────────┘
+                         │
+                         ▼
+               ╔══════════════════╗
+               ║  STATE: PAUSED   ║
+               ║  motor stopped   ║
+               ║  count saved     ║
+               ╚══════════════════╝
+                         │
+                         │  USER SENDS: "START\n"
+                         ▼
+┌─────────────────────────────────────────────────────────┐
+│  doStart():                                             │
+│    m_state == PAUSED? → YES                             │
+│    transitionTo(INFUSING)                               │
+│                                                         │
+│  onEnterInfusing():                                     │
+│    g_tracker.resume()   ← continues from saved count    │
+│    startStepperTimer()  ← motor restarts                │
+└─────────────────────────────────────────────────────────┘
+                         │
+                         ▼
+            ╔══════════════════════╗
+            ║  STATE: INFUSING     ║
+            ║  resumes from where  ║
+            ║  it was paused       ║
+            ╚══════════════════════╝
+
+
+════════════════════════════════════════════════════════════
+  STOP SCENARIO  (works from ANY state)
+════════════════════════════════════════════════════════════
+
+         (any state: INFUSING / PAUSED / ALARM)
+                         │
+                         │  USER SENDS: "STOP\n"
+                         ▼
+┌─────────────────────────────────────────────────────────┐
+│  doStop():                                              │
+│    g_alarmMgr.clearAlarm()  ← LED off, buzzer off       │
+│    g_tracker.reset(0, 0)    ← step count wiped          │
+│    m_rateSet      = false   ← must SET_RATE again       │
+│    m_targetVolume = 0                                   │
+│    m_targetSpeed  = 0                                   │
+│    transitionTo(IDLE)                                   │
+│    stopStepperTimer()       ← motor stops               │
+└─────────────────────────────────────────────────────────┘
+                         │
+                         ▼
+               ╔═════════════════╗
+               ║  STATE: IDLE    ║
+               ║  fully reset    ║
+               ║  back to start  ║
+               ╚═════════════════╝
+                         │
+                    (cycle repeats
+                   from SET_RATE again)
+
+
+════════════════════════════════════════════════════════════
+  COMPLETE PROJECT MODULE OWNERSHIP SUMMARY
+════════════════════════════════════════════════════════════
+
+  CommandParser
+    owns → reading UART bytes, building lines, parsing text
+    gives → ParsedCommand struct to PumpStateMachine
+
+  VolumeTracker
+    owns → step count, uL calculation, freeze/resume
+    gives → tick() result (true=done) to PumpStateMachine
+
+  AlarmManager
+    owns → observer list, triggerAlarm, clearAlarm
+    gives → onAlarm/onAlarmCleared calls to LED and Buzzer
+
+  LEDNotifier
+    owns → LED GPIO pin state
+    gives → nothing (end of chain)
+
+  BuzzerNotifier
+    owns → Buzzer PWM state
+    gives → nothing (end of chain)
+
+  PumpStateMachine
+    owns → current state, all transitions, all decisions
+    uses → all 4 modules above
+    gives → state to main() for timer start/stop decisions
+
+  main()
+    owns → object creation, UART loop, stepper timer
+    connects → all modules together at startup

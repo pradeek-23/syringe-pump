@@ -1,0 +1,92 @@
+/*
+ * nucleo_g474re.overlay
+ *
+ * Hardware connections:
+ *
+ *   LED (onboard):
+ *     PA5 → LD2 green LED
+ *
+ *   ACTIVE BUZZER MODULE (3 pin):
+ *     PA6 → Signal pin (S)
+ *     GND → GND
+ *     VCC → 3.3V
+ *
+ *   TMC2209 STEPPER DRIVER:
+ *     PB6 → STEP
+ *     PB7 → DIR
+ *     PB8 → EN
+ *     VIO → 3.3V
+ *     GND → GND
+ *     VM  → 12V
+ */
+
+/ {
+    aliases {
+        led0    = &led_green;
+        buzzer0 = &buzzer_gpio;
+    };
+
+    /* LED on PA5 */
+    leds {
+        compatible = "gpio-leds";
+
+        led_green: led_green {
+            gpios = <&gpioa 5 GPIO_ACTIVE_HIGH>;
+            label = "Green LED LD2";
+        };
+    };
+
+    /* ACTIVE BUZZER on PA6 */
+    buzzers {
+        compatible = "gpio-leds";
+
+        buzzer_gpio: buzzer_gpio {
+            /* GPIO_ACTIVE_HIGH + gpio-hog LOW = boots LOW */
+            gpios = <&gpioa 6 GPIO_ACTIVE_HIGH>;
+            label = "Active Buzzer";
+        };
+    };
+
+    /* STEPPER MOTOR PINS */
+    stepper_gpios {
+        compatible = "gpio-leds";
+
+        stepper_step: stepper_step {
+            gpios = <&gpiob 6 GPIO_ACTIVE_HIGH>;
+            label = "Stepper STEP";
+        };
+
+        stepper_dir: stepper_dir {
+            gpios = <&gpiob 9 GPIO_ACTIVE_HIGH>;   // moved from PB7 to PB9
+            label = "Stepper DIR";
+};
+
+        stepper_en: stepper_en {
+            gpios = <&gpiob 8 GPIO_ACTIVE_LOW>;
+            label = "Stepper EN";
+        };
+    };
+};
+
+/* Force PA6 LOW at boot using gpio-hog */
+/* This runs BEFORE our firmware starts */
+&gpioa {
+    status = "okay";
+
+    buzzer_off: buzzer_off {
+        gpio-hog;
+        gpios = <6 GPIO_ACTIVE_HIGH>;   /* PA6 */
+        output-low;                      /* force LOW at boot */
+        line-name = "buzzer-boot-low";
+    };
+};
+
+&gpiob { status = "okay"; };
+
+/* USART2 */
+&usart2 {
+    status = "okay";
+    current-speed = <115200>;
+    pinctrl-0 = <&usart2_tx_pa2 &usart2_rx_pa3>;
+    pinctrl-names = "default";
+};

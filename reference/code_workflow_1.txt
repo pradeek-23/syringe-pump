@@ -1,0 +1,422 @@
+# Complete Project Code Flow — With Explanations
+
+```
+╔══════════════════════════════════════════════════════════╗
+║              POWER ON — Board boots                      ║
+║              Zephyr RTOS starts                          ║
+║              main() is called                            ║
+╚══════════════════════════════════════════════════════════╝
+```
+> Board gets power. Zephyr OS starts up and calls our `main()` function first.
+
+---
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  main() — object creation                               │
+│  static VolumeTracker    g_tracker(0, 0)                │
+│  static AlarmManager     g_alarmManager                 │
+│  static LEDNotifier      g_led                          │
+│  static BuzzerNotifier   g_buzzer                       │
+│  static PumpStateMachine g_pump(g_tracker,g_alarmMgr)   │
+│  static CommandParser    g_parser                       │
+└─────────────────────────────────────────────────────────┘
+```
+> All 6 module objects are created in fixed memory at startup. No `malloc` or `new` — everything lives in static RAM forever.
+
+---
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  main() — setup                                         │
+│  g_alarmManager.addObserver(&g_led)                     │
+│  g_alarmManager.addObserver(&g_buzzer)                  │
+│  slot[0] = &g_led                                       │
+│  slot[1] = &g_buzzer                                    │
+└─────────────────────────────────────────────────────────┘
+```
+> LED and Buzzer are registered as alarm listeners. When alarm fires, AlarmManager knows who to notify.
+
+---
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  setupStepperPins()                                     │
+│    PB6 = STEP  → OUTPUT                                 │
+│    PB7 = DIR   → OUTPUT (HIGH = forward)                │
+│    PB8 = EN    → OUTPUT (LOW = motor off for now)       │
+└─────────────────────────────────────────────────────────┘
+```
+> Three GPIO pins are configured for the stepper motor driver. Motor stays OFF until infusion starts.
+
+---
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  PumpStateMachine constructor                           │
+│  m_state        = IDLE                                  │
+│  m_targetVolume = 0                                     │
+│  m_targetSpeed  = 0                                     │
+│  m_rateSet      = false                                 │
+└─────────────────────────────────────────────────────────┘
+```
+> State machine starts in IDLE with no volume or speed set. Nothing moves until user sends commands.
+
+---
+
+```
+               ╔═════════════════╗
+               ║   STATE: IDLE   ║
+               ║  Waiting...     ║
+               ╚═════════════════╝
+```
+> Pump is alive but completely still. Waiting for the first UART command from the user.
+
+---
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  main() — infinite loop                                 │
+│  while(true)                                            │
+│  {                                                      │
+│      uart_poll_in() ← waiting for UART byte             │
+│      if byte arrived → g_parser.feed(byte)              │
+│      if feed() == true → parse() → handleCommand()      │
+│      k_msleep(1)                                        │
+│  }                                                      │
+└─────────────────────────────────────────────────────────┘
+```
+> Main loop runs forever checking for incoming bytes. Each byte goes to the parser, and when a full line arrives it gets handled.
+
+---
+
+```
+════════════════════════════════════════════════════════════
+  USER SENDS:  "SET_RATE 5000 25\n"
+════════════════════════════════════════════════════════════
+```
+> User types the command in serial terminal and presses Enter. UART delivers it one byte at a time.
+
+---
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  CommandParser.feed() — byte by byte                    │
+│  feed('S') → false                                      │
+│  feed('E') → false                                      │
+│  ...                                                    │
+│  feed('\n')→ TRUE ← line complete!                      │
+└─────────────────────────────────────────────────────────┘
+```
+> Each character is stored in a buffer one by one. When `\n` arrives, `feed()` returns `true` meaning the full command is ready.
+
+---
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  CommandParser.parse()                                  │
+│  buffer = "SET_RATE 5000 25"                            │
+│  startsWith("SET_RATE ") → TRUE                         │
+│  extractInt(9)  → 5000                                  │
+│  extractInt(14) → 25                                    │
+│  returns ParsedCommand {SET_RATE, 5000, 25}             │
+│  parser.reset() → buffer wiped                          │
+└─────────────────────────────────────────────────────────┘
+```
+> Parser reads the buffer, recognises `SET_RATE`, extracts both numbers, and returns a clean typed struct. Buffer is wiped for next command.
+
+---
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  PumpStateMachine.handleCommand()                       │
+│  cmd.type == SET_RATE → doSetRate(5000, 25)             │
+│  m_targetVolume = 5000                                  │
+│  m_targetSpeed  = 25                                    │
+│  m_rateSet      = true                                  │
+│  g_tracker.reset(5000, 25)                              │
+│  transitionTo(IDLE)                                     │
+└─────────────────────────────────────────────────────────┘
+```
+> State machine stores volume and speed, resets the tracker with new values, and stays in IDLE waiting for START.
+
+---
+
+```
+               ╔═════════════════╗
+               ║   STATE: IDLE   ║
+               ║  rate is set    ║
+               ║  waiting START  ║
+               ╚═════════════════╝
+```
+> Rate is now configured. Pump still not moving — waiting for START command to begin infusion.
+
+---
+
+```
+════════════════════════════════════════════════════════════
+  USER SENDS:  "START\n"
+════════════════════════════════════════════════════════════
+```
+> User sends START command. Parser receives and identifies it instantly.
+
+---
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  CommandParser.parse()                                  │
+│  buffer = "START"                                       │
+│  equals("START") → TRUE                                 │
+│  returns ParsedCommand { type = START }                 │
+└─────────────────────────────────────────────────────────┘
+```
+> Parser matches "START" exactly and returns a simple command with no extra data needed.
+
+---
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  doStart()                                              │
+│  m_state == IDLE?   → YES                               │
+│  m_rateSet == true? → YES                               │
+│  transitionTo(PRIMING)                                  │
+└─────────────────────────────────────────────────────────┘
+```
+> State machine checks we are in IDLE and rate is set. Both pass so it moves to PRIMING state.
+
+---
+
+```
+            ╔══════════════════════╗
+            ║   STATE: PRIMING     ║
+            ║  onEnterPriming()    ║
+            ║  auto → INFUSING     ║
+            ╚══════════════════════╝
+```
+> PRIMING fills the tube before drug delivery. In our code it auto-transitions to INFUSING immediately since we have no air sensor.
+
+---
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  onEnterPriming()                                       │
+│    transitionTo(INFUSING)                               │
+│  onEnterInfusing()                                      │
+│    g_tracker.resume() → m_frozen = false                │
+└─────────────────────────────────────────────────────────┘
+```
+> Priming instantly calls INFUSING. The tracker is unfrozen so step counting can begin immediately.
+
+---
+
+```
+            ╔══════════════════════╗
+            ║  STATE: INFUSING     ║
+            ║  motor running       ║
+            ╚══════════════════════╝
+```
+> Pump is now actively delivering drug. Stepper motor is running and every pulse counts toward the target volume.
+
+---
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  main() — startStepperTimer()                           │
+│  stepsPerSecond = (25 × 1000 × 18) / 60 = 7500         │
+│  periodUs       = 1000000 / 7500 = 133 µs               │
+│  k_timer_start(every 133 µs)                            │
+│  EN pin → HIGH  (motor enabled)                         │
+│  DIR pin → HIGH (forward direction)                     │
+└─────────────────────────────────────────────────────────┘
+```
+> Timer is started at the right speed for 25 mL/min. Motor enable pin goes HIGH so coils energise and motor starts turning.
+
+---
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  stepper_timer_handler() — fires every 133 µs           │
+│  STEP pin → HIGH                                        │
+│  wait 2 µs                                              │
+│  STEP pin → LOW      ← one microstep done               │
+│  g_pump.stepperTick()                                   │
+│    → g_tracker.tick()                                   │
+│         m_stepCount++                                   │
+│         delivered = stepCount / 18                      │
+│         stepCount >= 90000? → NO → false                │
+└─────────────────────────────────────────────────────────┘
+```
+> Every 133 µs the timer pulses the STEP pin once. VolumeTracker counts the step and checks if the total matches the target.
+
+---
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  stepper_timer_handler() — 90000th tick                 │
+│  g_tracker.tick()                                       │
+│    m_stepCount = 90000                                  │
+│    90000 >= 90000 → TRUE                                │
+│    m_complete = true                                    │
+│    returns TRUE                                         │
+│  transitionTo(COMPLETE)                                 │
+└─────────────────────────────────────────────────────────┘
+```
+> At step 90000 the target of 5000 µL is reached. VolumeTracker signals done and state machine moves to COMPLETE.
+
+---
+
+```
+            ╔══════════════════════╗
+            ║  STATE: COMPLETE     ║
+            ║  full dose delivered ║
+            ╚══════════════════════╝
+```
+> All 5000 µL delivered successfully. Motor stops and nurse is notified via UART message.
+
+---
+
+```
+════════════════════════════════════════════════════════════
+  BLOCKAGE SCENARIO
+════════════════════════════════════════════════════════════
+            ╔══════════════════════╗
+            ║  STATE: INFUSING     ║
+            ║  say 2500 uL done    ║
+            ╚══════════════════════╝
+```
+> Mid-infusion, something blocks the tube. Pump was halfway through at 2500 µL delivered.
+
+---
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  doBlockage()                                           │
+│  m_state == INFUSING? → YES                             │
+│  transitionTo(OCCLUSION_ALARM)                          │
+│  onEnterOcclusionAlarm()                                │
+│    g_tracker.freeze()  ← 2500 uL saved, not reset       │
+│    g_alarmMgr.triggerAlarm()                            │
+│      g_led.onAlarm()    → LED ON                        │
+│      g_buzzer.onAlarm() → BUZZER ON                     │
+└─────────────────────────────────────────────────────────┘
+```
+> Tracker freezes at exactly 2500 µL so nothing is lost. AlarmManager notifies both LED and Buzzer immediately.
+
+---
+
+```
+        ╔════════════════════════════╗
+        ║  STATE: OCCLUSION_ALARM    ║
+        ║  motor stopped             ║
+        ║  LED ON, Buzzer ON         ║
+        ║  2500 uL saved in tracker  ║
+        ╚════════════════════════════╝
+```
+> Pump is in alarm state. LED is blinking, buzzer is sounding. Nurse must fix the blockage and send resolved.
+
+---
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  doResolved()                                           │
+│  m_state == OCCLUSION_ALARM? → YES                      │
+│  g_alarmMgr.clearAlarm()                                │
+│    g_led.onAlarmCleared()    → LED OFF                  │
+│    g_buzzer.onAlarmCleared() → BUZZER OFF               │
+│  transitionTo(INFUSING)                                 │
+│  onEnterInfusing()                                      │
+│    g_tracker.resume() ← continues from 2500 uL          │
+└─────────────────────────────────────────────────────────┘
+```
+> Alarm clears first — LED and buzzer switch off. Then tracker resumes counting from exactly where it stopped at 2500 µL.
+
+---
+
+```
+            ╔══════════════════════╗
+            ║  STATE: INFUSING     ║
+            ║  LED OFF             ║
+            ║  Buzzer OFF          ║
+            ║  resumes from 2500uL ║
+            ╚══════════════════════╝
+```
+> Infusion continues from 2500 µL — not from zero. No volume is lost or repeated. Timer restarts at same speed.
+
+---
+
+```
+════════════════════════════════════════════════════════════
+  PAUSE / RESUME SCENARIO
+════════════════════════════════════════════════════════════
+```
+
+---
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  doPause()                                              │
+│  m_state == INFUSING? → YES                             │
+│  transitionTo(PAUSED)                                   │
+│  onEnterPaused()                                        │
+│    g_tracker.freeze()  ← step count saved               │
+│    stopStepperTimer()  ← motor stops                    │
+└─────────────────────────────────────────────────────────┘
+```
+> Tracker freezes saving the exact step count. Motor stops immediately and waits for START to resume.
+
+---
+
+```
+               ╔══════════════════╗
+               ║  STATE: PAUSED   ║
+               ║  motor stopped   ║
+               ║  count saved     ║
+               ╚══════════════════╝
+```
+> Pump is safely paused. Delivered volume is preserved. Nothing moves until nurse sends START again.
+
+---
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  doStart() from PAUSED                                  │
+│  m_state == PAUSED? → YES                               │
+│  transitionTo(INFUSING)                                 │
+│  onEnterInfusing()                                      │
+│    g_tracker.resume() ← continues from saved count      │
+│    startStepperTimer() ← motor restarts                 │
+└─────────────────────────────────────────────────────────┘
+```
+> Motor restarts and tracker unfreezes from the saved position. Infusion continues seamlessly from where it paused.
+
+---
+
+```
+════════════════════════════════════════════════════════════
+  STOP SCENARIO
+════════════════════════════════════════════════════════════
+┌─────────────────────────────────────────────────────────┐
+│  doStop()                                               │
+│  g_alarmMgr.clearAlarm() ← LED off, buzzer off          │
+│  g_tracker.reset(0,0)    ← step count wiped             │
+│  m_rateSet      = false  ← must SET_RATE again           │
+│  m_targetVolume = 0                                     │
+│  m_targetSpeed  = 0                                     │
+│  transitionTo(IDLE)                                     │
+│  stopStepperTimer()      ← motor stops                  │
+└─────────────────────────────────────────────────────────┘
+```
+> Everything resets completely — alarm, tracker, rate settings, motor. Pump goes back to the very beginning.
+
+---
+
+```
+               ╔═════════════════╗
+               ║  STATE: IDLE    ║
+               ║  fully reset    ║
+               ║  back to start  ║
+               ╚═════════════════╝
+                    (cycle repeats
+                   from SET_RATE again)
+```
+> Back to square one. User must send SET_RATE again to start a new infusion cycle.
