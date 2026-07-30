@@ -17,7 +17,7 @@
 // Observer list is a fixed array — not a vector.
 // Max 4 observers. Right now we use 2 (LED + Buzzer).
 // --------------------------------------------------
-
+extern const struct device *g_lps22hb;
 class AlarmManager
 {
 public:
@@ -46,6 +46,12 @@ public:
     // How many observers are registered? (useful for tests)
     int getObserverCount() const;
 
+
+    // Call this often (e.g. every main loop tick) with
+    // the CURRENT pressure reading from the LPS22HB.
+    // Returns true the moment an occlusion is detected.
+    bool checkPressure(int32_t pressureReading);
+    bool canClear(int32_t pressureReading) const;
 private:
     // Fixed array of observer pointers — no heap needed
     IAlarmObserver* m_observers[MAX_OBSERVERS];
@@ -55,4 +61,7 @@ private:
 
     // Is alarm currently on?
     bool m_alarmActive;
+
+    static const int32_t PRESSURE_THRESHOLD = 101;
+    static const int32_t PRESSURE_CLEAR_THRESHOLD = 100;  // hysteresis gap, tune on bench
 };

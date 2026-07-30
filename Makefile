@@ -4,12 +4,19 @@
 # COMMANDS:
 #   make build    → compile host tests
 #   make test     → run all tests
-#   make coverage → run tests + generate HTML report
+#   make coverage → run tests + generate HTML report + ENFORCE 100% coverage
 #   make clean    → delete build folder
 #
 # REQUIREMENTS (install these first):
 #   sudo apt install lcov
 #   sudo apt install libgtest-dev
+#
+# CI NOTE:
+#   `make coverage` now exits non-zero if line or branch
+#   coverage is below 100% — this is what makes it usable
+#   as a real CI gate, per the spec requirement:
+#   "CI target: 'make coverage' must pass with zero
+#    uncovered lines"
 # --------------------------------------------------
 
 BUILD_DIR = build_test
@@ -34,7 +41,7 @@ test: build
 #   2. run tests        → generates .gcda files
 #   3. collect data     → lcov reads .gcda files
 #   4. filter           → remove system headers
-#   5. generate HTML    → open in browser
+#   5. generate HTML    → ALSO enforces 100% coverage here
 #   6. print summary    → shows % in terminal
 # --------------------------------------------------
 coverage: build
@@ -66,7 +73,7 @@ coverage: build
 	    '*/stubs/*' \
 	    '*/gtest/*' \
 	    --output-file $(BUILD_DIR)/coverage.info \
-	    --ignore-errors unused
+	    --ignore-errors unused \
 	    --rc lcov_branch_coverage=1
 
 	@echo ""
@@ -77,7 +84,9 @@ coverage: build
 	    $(BUILD_DIR)/coverage.info \
 	    --output-directory $(BUILD_DIR)/coverage_html \
 	    --branch-coverage \
-	    --title "Syringe Pump Coverage"
+	    --title "Syringe Pump Coverage" \
+	    --fail-under-lines 100 \
+	    --fail-under-branches 100
 
 	@echo ""
 	@echo "========================================="
@@ -90,6 +99,8 @@ coverage: build
 	@echo ""
 	@echo "HTML report → $(BUILD_DIR)/coverage_html/index.html"
 	@echo "Open with:    xdg-open $(BUILD_DIR)/coverage_html/index.html"
+	@echo ""
+	@echo "COVERAGE GATE PASSED — 100% lines and branches covered."
 	@echo ""
 
 # --------------------------------------------------

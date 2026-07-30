@@ -103,3 +103,15 @@ int AlarmManager::getObserverCount() const
 {
     return m_count;
 }
+
+
+
+bool AlarmManager::checkPressure(int32_t pressureReading)
+{
+    return (pressureReading > PRESSURE_THRESHOLD) && !m_alarmActive;
+}
+
+bool AlarmManager::canClear(int32_t pressureReading) const
+{
+    return pressureReading <= PRESSURE_CLEAR_THRESHOLD;
+}

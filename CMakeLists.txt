@@ -18,7 +18,7 @@ if(NOT DEFINED UNIT_TEST)
     # FIRMWARE BUILD — Zephyr for NUCLEO-G474RE
     # ------------------------------------------------
     find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
-    project(syringe_pump VERSION 1.0 LANGUAGES CXX)
+    project(syringe_pump_task_1 VERSION 1.0 LANGUAGES CXX)
 
     set(CMAKE_CXX_STANDARD 20)
     set(CMAKE_CXX_STANDARD_REQUIRED ON)

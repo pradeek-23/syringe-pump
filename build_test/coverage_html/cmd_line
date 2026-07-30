@@ -1,1 +1,0 @@
-genhtml build_test/coverage.info --output-directory build_test/coverage_html --branch-coverage --title 'Syringe Pump Coverage'

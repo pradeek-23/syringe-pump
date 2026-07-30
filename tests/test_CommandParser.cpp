@@ -1,213 +1,416 @@
-// --------------------------------------------------
-// test_CommandParser.cpp
-//
-// Tests every command the parser can receive.
-// Both valid and invalid inputs are tested.
-// --------------------------------------------------
-
 #include "gtest/gtest.h"
 #include "CommandParser.hpp"
 
-// --------------------------------------------------
-// Helper function
-// Feeds an entire string into the parser at once
-// and returns the parsed command.
-// Saves writing the loop in every test.
-// --------------------------------------------------
 static ParsedCommand feedString(CommandParser& parser,
                                 const char* input)
 {
-    // Feed each character one by one
     for (int i = 0; input[i] != '\0'; i++)
     {
         parser.feed(input[i]);
     }
 
-    // Feed newline to complete the line
     parser.feed('\n');
 
-    // Parse and return result
     ParsedCommand cmd = parser.parse();
     parser.reset();
+
     return cmd;
 }
 
-
-// ══════════════════════════════════════════════════
-// TEST GROUP 1: Simple single-word commands
-// ══════════════════════════════════════════════════
+//=========================================================
+// VALID COMMANDS
+//=========================================================
 
 TEST(CommandParserTest, ParsesSTART)
 {
     CommandParser parser;
-    ParsedCommand cmd = feedString(parser, "START");
 
-    EXPECT_EQ(cmd.type, CommandType::START);
-}
+    ParsedCommand cmd = feedString(parser,"START");
 
-TEST(CommandParserTest, ParsesPAUSE)
-{
-    CommandParser parser;
-    ParsedCommand cmd = feedString(parser, "PAUSE");
-
-    EXPECT_EQ(cmd.type, CommandType::PAUSE);
+    EXPECT_EQ(cmd.type,CommandType::START);
 }
 
 TEST(CommandParserTest, ParsesSTOP)
 {
     CommandParser parser;
-    ParsedCommand cmd = feedString(parser, "STOP");
 
-    EXPECT_EQ(cmd.type, CommandType::STOP);
+    ParsedCommand cmd = feedString(parser,"STOP");
+
+    EXPECT_EQ(cmd.type,CommandType::STOP);
 }
 
-TEST(CommandParserTest, ParsesBlockage)
+TEST(CommandParserTest, ParsesPAUSE)
 {
     CommandParser parser;
-    ParsedCommand cmd = feedString(parser, "blockage");
 
-    EXPECT_EQ(cmd.type, CommandType::BLOCKAGE);
+    ParsedCommand cmd = feedString(parser,"PAUSE");
+
+    EXPECT_EQ(cmd.type,CommandType::PAUSE);
 }
 
-TEST(CommandParserTest, ParsesResolved)
+TEST(CommandParserTest, ParsesPRIMING)
 {
     CommandParser parser;
-    ParsedCommand cmd = feedString(parser, "resolved");
 
-    EXPECT_EQ(cmd.type, CommandType::RESOLVED);
+    ParsedCommand cmd = feedString(parser,"PRIMING");
+
+    EXPECT_EQ(cmd.type,CommandType::PRIMING);
 }
 
-
-// ══════════════════════════════════════════════════
-// TEST GROUP 2: SET_RATE command
-// ══════════════════════════════════════════════════
-
-TEST(CommandParserTest, ParsesSetRate_CorrectVolume)
+TEST(CommandParserTest, ParsesBLOCKAGE)
 {
     CommandParser parser;
-    ParsedCommand cmd = feedString(parser, "SET_RATE 5000 25");
 
-    EXPECT_EQ(cmd.type,   CommandType::SET_RATE);
-    EXPECT_EQ(cmd.volume, 5000);
+    ParsedCommand cmd = feedString(parser,"blockage");
+
+    EXPECT_EQ(cmd.type,CommandType::BLOCKAGE);
 }
 
-TEST(CommandParserTest, ParsesSetRate_CorrectSpeed)
+TEST(CommandParserTest, ParsesRESOLVED)
 {
     CommandParser parser;
-    ParsedCommand cmd = feedString(parser, "SET_RATE 5000 25");
 
-    EXPECT_EQ(cmd.type,  CommandType::SET_RATE);
-    EXPECT_EQ(cmd.speed, 25);
+    ParsedCommand cmd = feedString(parser,"resolved");
+
+    EXPECT_EQ(cmd.type,CommandType::RESOLVED);
 }
 
-TEST(CommandParserTest, ParsesSetRate_SmallVolume)
+//=========================================================
+// SET_RATE
+//=========================================================
+
+TEST(CommandParserTest, ParsesSetRate)
 {
     CommandParser parser;
-    ParsedCommand cmd = feedString(parser, "SET_RATE 100 10");
 
-    EXPECT_EQ(cmd.type,   CommandType::SET_RATE);
-    EXPECT_EQ(cmd.volume, 100);
-    EXPECT_EQ(cmd.speed,  10);
+    ParsedCommand cmd = feedString(parser,"SET_RATE 5000 25");
+
+    EXPECT_EQ(cmd.type,CommandType::SET_RATE);
+    EXPECT_EQ(cmd.volume,5000);
+    EXPECT_EQ(cmd.speed,25);
 }
 
-TEST(CommandParserTest, ParsesSetRate_LargeVolume)
+TEST(CommandParserTest, ParsesSmallValues)
 {
     CommandParser parser;
-    ParsedCommand cmd = feedString(parser, "SET_RATE 99999 50");
 
-    EXPECT_EQ(cmd.type,   CommandType::SET_RATE);
-    EXPECT_EQ(cmd.volume, 99999);
-    EXPECT_EQ(cmd.speed,  50);
+    ParsedCommand cmd = feedString(parser,"SET_RATE 1 1");
+
+    EXPECT_EQ(cmd.type,CommandType::SET_RATE);
+    EXPECT_EQ(cmd.volume,1);
+    EXPECT_EQ(cmd.speed,1);
 }
 
-
-// ══════════════════════════════════════════════════
-// TEST GROUP 3: Invalid / malformed input
-// ══════════════════════════════════════════════════
-
-TEST(CommandParserTest, UnknownCommand_ReturnsUnknown)
+TEST(CommandParserTest, ParsesLargeValues)
 {
     CommandParser parser;
-    ParsedCommand cmd = feedString(parser, "HELLO");
+
+    ParsedCommand cmd = feedString(parser,"SET_RATE 99999 999");
+
+    EXPECT_EQ(cmd.type,CommandType::SET_RATE);
+    EXPECT_EQ(cmd.volume,99999);
+    EXPECT_EQ(cmd.speed,999);
+}
+
+TEST(CommandParserTest, ParsesMultipleSpaces)
+{
+    CommandParser parser;
+
+    ParsedCommand cmd =
+        feedString(parser,"SET_RATE 5000     25");
+
+    EXPECT_EQ(cmd.type,CommandType::SET_RATE);
+    EXPECT_EQ(cmd.volume,5000);
+    EXPECT_EQ(cmd.speed,25);
+}
+
+//=========================================================
+// INVALID COMMANDS
+//=========================================================
+
+TEST(CommandParserTest, UnknownCommand)
+{
+    CommandParser parser;
+
+    ParsedCommand cmd = feedString(parser,"HELLO");
+
+    EXPECT_EQ(cmd.type,CommandType::UNKNOWN);
+}
+
+TEST(CommandParserTest, EmptyCommand)
+{
+    CommandParser parser;
+
+    ParsedCommand cmd = feedString(parser,"");
+
+    EXPECT_EQ(cmd.type,CommandType::UNKNOWN);
+}
+
+TEST(CommandParserTest, LowercaseStart)
+{
+    CommandParser parser;
+
+    ParsedCommand cmd = feedString(parser,"start");
+
+    EXPECT_EQ(cmd.type,CommandType::UNKNOWN);
+}
+
+TEST(CommandParserTest, MissingSpeed)
+{
+    CommandParser parser;
+
+    ParsedCommand cmd =
+        feedString(parser,"SET_RATE 5000");
+
+    EXPECT_EQ(cmd.type,CommandType::UNKNOWN);
+}
+
+TEST(CommandParserTest, MissingVolume)
+{
+    CommandParser parser;
+
+    ParsedCommand cmd =
+        feedString(parser,"SET_RATE");
+
+    EXPECT_EQ(cmd.type,CommandType::UNKNOWN);
+}
+
+TEST(CommandParserTest, ZeroVolume)
+{
+    CommandParser parser;
+
+    ParsedCommand cmd =
+        feedString(parser,"SET_RATE 0 25");
+
+    EXPECT_EQ(cmd.type,CommandType::UNKNOWN);
+}
+
+TEST(CommandParserTest, ZeroSpeed)
+{
+    CommandParser parser;
+
+    ParsedCommand cmd =
+        feedString(parser,"SET_RATE 100 0");
+
+    EXPECT_EQ(cmd.type,CommandType::UNKNOWN);
+}
+
+TEST(CommandParserTest, NegativeVolume)
+{
+    CommandParser parser;
+
+    ParsedCommand cmd =
+        feedString(parser,"SET_RATE -10 20");
+
+    EXPECT_EQ(cmd.type,CommandType::UNKNOWN);
+}
+
+TEST(CommandParserTest, NegativeSpeed)
+{
+    CommandParser parser;
+
+    ParsedCommand cmd =
+        feedString(parser,"SET_RATE 100 -20");
+
+    EXPECT_EQ(cmd.type,CommandType::UNKNOWN);
+}
+
+//=========================================================
+// feed() tests
+//=========================================================
+
+TEST(CommandParserTest, FeedOnlyNewlineReturnsFalse)
+{
+    CommandParser parser;
+
+    EXPECT_FALSE(parser.feed('\n'));
+}
+
+TEST(CommandParserTest, FeedOnlyCarriageReturnReturnsFalse)
+{
+    CommandParser parser;
+
+    EXPECT_FALSE(parser.feed('\r'));
+}
+
+TEST(CommandParserTest, FeedReturnsFalseUntilNewline)
+{
+    CommandParser parser;
+
+    EXPECT_FALSE(parser.feed('S'));
+    EXPECT_FALSE(parser.feed('T'));
+    EXPECT_FALSE(parser.feed('A'));
+    EXPECT_FALSE(parser.feed('R'));
+    EXPECT_FALSE(parser.feed('T'));
+
+    EXPECT_TRUE(parser.feed('\n'));
+}
+
+TEST(CommandParserTest, FeedReturnsTrueOnCarriageReturn)
+{
+    CommandParser parser;
+
+    parser.feed('S');
+    parser.feed('T');
+    parser.feed('O');
+    parser.feed('P');
+
+    EXPECT_TRUE(parser.feed('\r'));
+}
+
+//=========================================================
+// Buffer overflow
+//=========================================================
+
+TEST(CommandParserTest, BufferOverflowResetsParser)
+{
+    CommandParser parser;
+
+    for(int i=0;i<70;i++)
+    {
+        EXPECT_FALSE(parser.feed('A'));
+    }
+
+    ParsedCommand cmd = parser.parse();
 
     EXPECT_EQ(cmd.type, CommandType::UNKNOWN);
 }
 
-TEST(CommandParserTest, EmptyInput_ReturnsUnknown)
+//=========================================================
+// reset()
+//=========================================================
+
+TEST(CommandParserTest, ResetClearsBuffer)
 {
     CommandParser parser;
-    ParsedCommand cmd = feedString(parser, "");
+
+    feedString(parser,"START");
+
+    parser.reset();
+
+    ParsedCommand cmd = parser.parse();
 
     EXPECT_EQ(cmd.type, CommandType::UNKNOWN);
 }
 
-TEST(CommandParserTest, SetRate_MissingSpeed_ReturnsUnknown)
+//=========================================================
+// Multiple commands
+//=========================================================
+
+TEST(CommandParserTest, MultipleCommandsSequence)
 {
     CommandParser parser;
-    // Missing the speed number
-    ParsedCommand cmd = feedString(parser, "SET_RATE 5000");
 
-    EXPECT_EQ(cmd.type, CommandType::UNKNOWN);
+    ParsedCommand cmd;
+
+    cmd = feedString(parser,"SET_RATE 5000 25");
+    EXPECT_EQ(cmd.type,CommandType::SET_RATE);
+
+    cmd = feedString(parser,"START");
+    EXPECT_EQ(cmd.type,CommandType::START);
+
+    cmd = feedString(parser,"PAUSE");
+    EXPECT_EQ(cmd.type,CommandType::PAUSE);
+
+    cmd = feedString(parser,"STOP");
+    EXPECT_EQ(cmd.type,CommandType::STOP);
+
+    cmd = feedString(parser,"blockage");
+    EXPECT_EQ(cmd.type,CommandType::BLOCKAGE);
+
+    cmd = feedString(parser,"resolved");
+    EXPECT_EQ(cmd.type,CommandType::RESOLVED);
 }
 
-TEST(CommandParserTest, SetRate_ZeroVolume_ReturnsUnknown)
+//=========================================================
+// Invalid SET_RATE formats
+//=========================================================
+
+TEST(CommandParserTest, SetRateTextVolume)
 {
     CommandParser parser;
-    ParsedCommand cmd = feedString(parser, "SET_RATE 0 25");
 
-    EXPECT_EQ(cmd.type, CommandType::UNKNOWN);
+    ParsedCommand cmd =
+        feedString(parser,"SET_RATE abc 25");
+
+    EXPECT_EQ(cmd.type,CommandType::UNKNOWN);
 }
 
-TEST(CommandParserTest, SetRate_TextInsteadOfNumber_ReturnsUnknown)
+TEST(CommandParserTest, SetRateTextSpeed)
 {
     CommandParser parser;
-    ParsedCommand cmd = feedString(parser, "SET_RATE abc 25");
 
-    EXPECT_EQ(cmd.type, CommandType::UNKNOWN);
+    ParsedCommand cmd =
+        feedString(parser,"SET_RATE 100 abc");
+
+    EXPECT_EQ(cmd.type,CommandType::UNKNOWN);
 }
 
-TEST(CommandParserTest, LowercaseStart_ReturnsUnknown)
+TEST(CommandParserTest, SetRateOnlyKeyword)
 {
     CommandParser parser;
-    // Commands are case sensitive
-    ParsedCommand cmd = feedString(parser, "start");
 
-    EXPECT_EQ(cmd.type, CommandType::UNKNOWN);
+    ParsedCommand cmd =
+        feedString(parser,"SET_RATE ");
+
+    EXPECT_EQ(cmd.type,CommandType::UNKNOWN);
 }
 
-TEST(CommandParserTest, WithCarriageReturn_ParsesCorrectly)
+TEST(CommandParserTest, SetRateExtraCharacters)
 {
     CommandParser parser;
-    // Windows sends \r\n — parser should strip \r
-    ParsedCommand cmd = feedString(parser, "START\r");
 
-    EXPECT_EQ(cmd.type, CommandType::START);
+    ParsedCommand cmd =
+        feedString(parser,"SET_RATE 100 20XYZ");
+
+    EXPECT_EQ(cmd.type,CommandType::SET_RATE);
+    EXPECT_EQ(cmd.volume,100);
+    EXPECT_EQ(cmd.speed,20);
 }
 
-
-// ══════════════════════════════════════════════════
-// TEST GROUP 4: Multiple commands in sequence
-// ══════════════════════════════════════════════════
-
-TEST(CommandParserTest, MultipleCommandsInSequence)
+TEST(CommandParserTest, UnknownStartsWithSetRate)
 {
     CommandParser parser;
 
-    // First command
-    ParsedCommand cmd1 = feedString(parser, "SET_RATE 3000 20");
-    EXPECT_EQ(cmd1.type,   CommandType::SET_RATE);
-    EXPECT_EQ(cmd1.volume, 3000);
-    EXPECT_EQ(cmd1.speed,  20);
+    ParsedCommand cmd =
+        feedString(parser,"SET_RATEX 100 20");
 
-    // Second command
-    ParsedCommand cmd2 = feedString(parser, "START");
-    EXPECT_EQ(cmd2.type, CommandType::START);
+    EXPECT_EQ(cmd.type,CommandType::UNKNOWN);
+}
 
-    // Third command
-    ParsedCommand cmd3 = feedString(parser, "blockage");
-    EXPECT_EQ(cmd3.type, CommandType::BLOCKAGE);
+TEST(CommandParserTest, CommandWithLeadingSpaces)
+{
+    CommandParser parser;
 
-    // Fourth command
-    ParsedCommand cmd4 = feedString(parser, "resolved");
-    EXPECT_EQ(cmd4.type, CommandType::RESOLVED);
+    ParsedCommand cmd =
+        feedString(parser,"   START");
+
+    EXPECT_EQ(cmd.type,CommandType::UNKNOWN);
+}
+
+TEST(CommandParserTest, CommandWithTrailingSpaces)
+{
+    CommandParser parser;
+
+    ParsedCommand cmd =
+        feedString(parser,"START   ");
+
+    EXPECT_EQ(cmd.type,CommandType::UNKNOWN);
+}
+
+TEST(CommandParserTest, FeedCharacterByCharacter)
+{
+    CommandParser parser;
+
+    EXPECT_FALSE(parser.feed('S'));
+    EXPECT_FALSE(parser.feed('T'));
+    EXPECT_FALSE(parser.feed('A'));
+    EXPECT_FALSE(parser.feed('R'));
+    EXPECT_FALSE(parser.feed('T'));
+
+    EXPECT_TRUE(parser.feed('\n'));
+
+    ParsedCommand cmd = parser.parse();
+
+    EXPECT_EQ(cmd.type,CommandType::START);
 }

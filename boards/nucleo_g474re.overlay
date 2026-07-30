@@ -13,12 +13,22 @@
  *
  *   TMC2209 STEPPER DRIVER:
  *     PB6 → STEP
- *     PB7 → DIR
+ *     PB9 → DIR
  *     PB8 → EN
  *     VIO → 3.3V
  *     GND → GND
  *     VM  → 12V
+ *
+ *   LPS22HB PRESSURE SENSOR (Adafruit breakout, I2C mode):
+ *     SCL    → PA15
+ *     SDA    → PB7
+ *     VIN    → 3.3V
+ *     GND    → GND
+ *     CS     → 3.3V (tied HIGH - required for I2C mode, not SPI)
+ *     SDO/SA0→ GND  (sets I2C address to 0x5c)
  */
+
+#include <zephyr/dt-bindings/i2c/i2c.h>
 
 / {
     aliases {
@@ -59,7 +69,7 @@
         stepper_dir: stepper_dir {
             gpios = <&gpiob 9 GPIO_ACTIVE_HIGH>;   // moved from PB7 to PB9
             label = "Stepper DIR";
-};
+        };
 
         stepper_en: stepper_en {
             gpios = <&gpiob 8 GPIO_ACTIVE_LOW>;
@@ -89,4 +99,26 @@
     current-speed = <115200>;
     pinctrl-0 = <&usart2_tx_pa2 &usart2_rx_pa3>;
     pinctrl-names = "default";
+};
+
+/* I2C1 — SCL on PA15, SDA on PB7 (avoids stepper's EN/DIR on PB8/PB9) */
+&i2c1 {
+    pinctrl-0 = <&i2c1_scl_pa15 &i2c1_sda_pb7>;
+    pinctrl-names = "default";
+    status = "okay";
+    clock-frequency = <I2C_BITRATE_STANDARD>;
+
+    lps22hb_press: lps22hb-press@5c {
+        compatible = "st,lps22hb-press";
+        reg = <0x5c>;
+        status = "okay";
+    };
+};
+
+&i2c1_scl_pa15 {
+    bias-pull-up;
+};
+
+&i2c1_sda_pb7 {
+    bias-pull-up;
 };

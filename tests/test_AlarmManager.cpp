@@ -189,3 +189,71 @@ TEST(AlarmManagerTest, TriggerAndClear_MultipleTimes)
     manager.clearAlarm();
     EXPECT_FALSE(manager.isAlarmActive());
 }
+
+TEST(AlarmManagerTest, AddNullObserver)
+{
+    AlarmManager manager;
+
+    EXPECT_TRUE(manager.addObserver(nullptr));
+    EXPECT_EQ(manager.getObserverCount(), 1);
+}
+TEST(AlarmManagerTest, TriggerAlarmWithNullObserver)
+{
+    AlarmManager manager;
+
+    manager.addObserver(nullptr);
+
+    manager.triggerAlarm();
+
+    EXPECT_TRUE(manager.isAlarmActive());
+}
+TEST(AlarmManagerTest, ClearAlarmWithNullObserver)
+{
+    AlarmManager manager;
+
+    manager.addObserver(nullptr);
+
+    manager.triggerAlarm();
+    manager.clearAlarm();
+
+    EXPECT_FALSE(manager.isAlarmActive());
+}
+
+// --------------------------------------------------
+// checkPressure() — LPS22HB occlusion detection
+// --------------------------------------------------
+
+TEST(AlarmManagerTest, CheckPressure_AbovePressureThreshold_ReturnsTrue)
+{
+    AlarmManager manager;
+
+    // PRESSURE_THRESHOLD = 101, so 102 should trip it
+    EXPECT_TRUE(manager.checkPressure(102));
+}
+
+TEST(AlarmManagerTest, CheckPressure_AtPressureThreshold_ReturnsFalse)
+{
+    AlarmManager manager;
+
+    // Comparison is strictly ">", so exactly at threshold should NOT trip
+    EXPECT_FALSE(manager.checkPressure(101));
+}
+
+TEST(AlarmManagerTest, CheckPressure_BelowPressureThreshold_ReturnsFalse)
+{
+    AlarmManager manager;
+
+    EXPECT_FALSE(manager.checkPressure(50));
+}
+
+TEST(AlarmManagerTest, CheckPressure_AboveThreshold_ButAlarmAlreadyActive_ReturnsFalse)
+{
+    AlarmManager manager;
+
+    manager.triggerAlarm();   // m_alarmActive = true
+
+    // Even though pressure is above threshold, the alarm is
+    // already latched active, so checkPressure() should not
+    // re-trigger — it should return false.
+    EXPECT_FALSE(manager.checkPressure(150));
+}

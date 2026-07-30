@@ -1,0 +1,180 @@
+./syringe_pump_tests
+Running main() from ./googletest/src/gtest_main.cc
+[==========] Running 80 tests from 4 test suites.
+[----------] Global test environment set-up.
+[----------] 17 tests from CommandParserTest
+[ RUN      ] CommandParserTest.ParsesSTART
+[       OK ] CommandParserTest.ParsesSTART (0 ms)
+[ RUN      ] CommandParserTest.ParsesPAUSE
+[       OK ] CommandParserTest.ParsesPAUSE (0 ms)
+[ RUN      ] CommandParserTest.ParsesSTOP
+[       OK ] CommandParserTest.ParsesSTOP (0 ms)
+[ RUN      ] CommandParserTest.ParsesBlockage
+[       OK ] CommandParserTest.ParsesBlockage (0 ms)
+[ RUN      ] CommandParserTest.ParsesResolved
+[       OK ] CommandParserTest.ParsesResolved (0 ms)
+[ RUN      ] CommandParserTest.ParsesSetRate_CorrectVolume
+[       OK ] CommandParserTest.ParsesSetRate_CorrectVolume (0 ms)
+[ RUN      ] CommandParserTest.ParsesSetRate_CorrectSpeed
+[       OK ] CommandParserTest.ParsesSetRate_CorrectSpeed (0 ms)
+[ RUN      ] CommandParserTest.ParsesSetRate_SmallVolume
+[       OK ] CommandParserTest.ParsesSetRate_SmallVolume (0 ms)
+[ RUN      ] CommandParserTest.ParsesSetRate_LargeVolume
+[       OK ] CommandParserTest.ParsesSetRate_LargeVolume (0 ms)
+[ RUN      ] CommandParserTest.UnknownCommand_ReturnsUnknown
+[       OK ] CommandParserTest.UnknownCommand_ReturnsUnknown (0 ms)
+[ RUN      ] CommandParserTest.EmptyInput_ReturnsUnknown
+[       OK ] CommandParserTest.EmptyInput_ReturnsUnknown (0 ms)
+[ RUN      ] CommandParserTest.SetRate_MissingSpeed_ReturnsUnknown
+[       OK ] CommandParserTest.SetRate_MissingSpeed_ReturnsUnknown (0 ms)
+[ RUN      ] CommandParserTest.SetRate_ZeroVolume_ReturnsUnknown
+[       OK ] CommandParserTest.SetRate_ZeroVolume_ReturnsUnknown (0 ms)
+[ RUN      ] CommandParserTest.SetRate_TextInsteadOfNumber_ReturnsUnknown
+[       OK ] CommandParserTest.SetRate_TextInsteadOfNumber_ReturnsUnknown (0 ms)
+[ RUN      ] CommandParserTest.LowercaseStart_ReturnsUnknown
+[       OK ] CommandParserTest.LowercaseStart_ReturnsUnknown (0 ms)
+[ RUN      ] CommandParserTest.WithCarriageReturn_ParsesCorrectly
+[       OK ] CommandParserTest.WithCarriageReturn_ParsesCorrectly (0 ms)
+[ RUN      ] CommandParserTest.MultipleCommandsInSequence
+[       OK ] CommandParserTest.MultipleCommandsInSequence (0 ms)
+[----------] 17 tests from CommandParserTest (0 ms total)
+
+[----------] 20 tests from VolumeTrackerTest
+[ RUN      ] VolumeTrackerTest.StartsAtZeroDelivered
+[       OK ] VolumeTrackerTest.StartsAtZeroDelivered (0 ms)
+[ RUN      ] VolumeTrackerTest.StartsNotComplete
+[       OK ] VolumeTrackerTest.StartsNotComplete (0 ms)
+[ RUN      ] VolumeTrackerTest.StartsNotFrozen
+[       OK ] VolumeTrackerTest.StartsNotFrozen (0 ms)
+[ RUN      ] VolumeTrackerTest.TargetVolumeCorrect
+[       OK ] VolumeTrackerTest.TargetVolumeCorrect (0 ms)
+[ RUN      ] VolumeTrackerTest.SpeedStoredCorrectly
+[       OK ] VolumeTrackerTest.SpeedStoredCorrectly (0 ms)
+[ RUN      ] VolumeTrackerTest.OneUL_AfterEnoughSteps
+[       OK ] VolumeTrackerTest.OneUL_AfterEnoughSteps (0 ms)
+[ RUN      ] VolumeTrackerTest.RemainingDecreases_AfterTicks
+[       OK ] VolumeTrackerTest.RemainingDecreases_AfterTicks (0 ms)
+[ RUN      ] VolumeTrackerTest.CompletesWhenTargetReached
+[       OK ] VolumeTrackerTest.CompletesWhenTargetReached (0 ms)
+[ RUN      ] VolumeTrackerTest.NotComplete_BeforeTarget
+[       OK ] VolumeTrackerTest.NotComplete_BeforeTarget (0 ms)
+[ RUN      ] VolumeTrackerTest.TickReturnsFalse_BeforeComplete
+[       OK ] VolumeTrackerTest.TickReturnsFalse_BeforeComplete (0 ms)
+[ RUN      ] VolumeTrackerTest.NoMoreTicks_AfterComplete
+[       OK ] VolumeTrackerTest.NoMoreTicks_AfterComplete (0 ms)
+[ RUN      ] VolumeTrackerTest.Freeze_StopsCount
+[       OK ] VolumeTrackerTest.Freeze_StopsCount (0 ms)
+[ RUN      ] VolumeTrackerTest.Resume_ContinuesFromSamePoint
+[       OK ] VolumeTrackerTest.Resume_ContinuesFromSamePoint (0 ms)
+[ RUN      ] VolumeTrackerTest.FreezeDoesNotResetVolume
+[       OK ] VolumeTrackerTest.FreezeDoesNotResetVolume (0 ms)
+[ RUN      ] VolumeTrackerTest.Reset_ClearsDelivered
+[       OK ] VolumeTrackerTest.Reset_ClearsDelivered (0 ms)
+[ RUN      ] VolumeTrackerTest.Reset_UpdatesTarget
+[       OK ] VolumeTrackerTest.Reset_UpdatesTarget (0 ms)
+[ RUN      ] VolumeTrackerTest.Reset_UpdatesSpeed
+[       OK ] VolumeTrackerTest.Reset_UpdatesSpeed (0 ms)
+[ RUN      ] VolumeTrackerTest.Reset_ClearsComplete
+[       OK ] VolumeTrackerTest.Reset_ClearsComplete (0 ms)
+[ RUN      ] VolumeTrackerTest.StepsPerSecond_At25mLmin
+[       OK ] VolumeTrackerTest.StepsPerSecond_At25mLmin (0 ms)
+[ RUN      ] VolumeTrackerTest.StepsPerSecond_At10mLmin
+[       OK ] VolumeTrackerTest.StepsPerSecond_At10mLmin (0 ms)
+[----------] 20 tests from VolumeTrackerTest (0 ms total)
+
+[----------] 13 tests from AlarmManagerTest
+[ RUN      ] AlarmManagerTest.StartsWithZeroObservers
+[       OK ] AlarmManagerTest.StartsWithZeroObservers (0 ms)
+[ RUN      ] AlarmManagerTest.AddOneObserver
+[       OK ] AlarmManagerTest.AddOneObserver (0 ms)
+[ RUN      ] AlarmManagerTest.AddTwoObservers
+[       OK ] AlarmManagerTest.AddTwoObservers (0 ms)
+[ RUN      ] AlarmManagerTest.CannotExceedMaxObservers
+[       OK ] AlarmManagerTest.CannotExceedMaxObservers (0 ms)
+[ RUN      ] AlarmManagerTest.AlarmInactive_AtStart
+[       OK ] AlarmManagerTest.AlarmInactive_AtStart (0 ms)
+[ RUN      ] AlarmManagerTest.TriggerAlarm_SetsActive
+[       OK ] AlarmManagerTest.TriggerAlarm_SetsActive (0 ms)
+[ RUN      ] AlarmManagerTest.TriggerAlarm_TurnsLedOn
+[       OK ] AlarmManagerTest.TriggerAlarm_TurnsLedOn (0 ms)
+[ RUN      ] AlarmManagerTest.TriggerAlarm_TurnsBuzzerOn
+[       OK ] AlarmManagerTest.TriggerAlarm_TurnsBuzzerOn (0 ms)
+[ RUN      ] AlarmManagerTest.TriggerAlarm_NotifiesBothObservers
+[       OK ] AlarmManagerTest.TriggerAlarm_NotifiesBothObservers (0 ms)
+[ RUN      ] AlarmManagerTest.ClearAlarm_SetsInactive
+[       OK ] AlarmManagerTest.ClearAlarm_SetsInactive (0 ms)
+[ RUN      ] AlarmManagerTest.ClearAlarm_TurnsLedOff
+[       OK ] AlarmManagerTest.ClearAlarm_TurnsLedOff (0 ms)
+[ RUN      ] AlarmManagerTest.ClearAlarm_TurnsBuzzerOff
+[       OK ] AlarmManagerTest.ClearAlarm_TurnsBuzzerOff (0 ms)
+[ RUN      ] AlarmManagerTest.TriggerAndClear_MultipleTimes
+[       OK ] AlarmManagerTest.TriggerAndClear_MultipleTimes (0 ms)
+[----------] 13 tests from AlarmManagerTest (0 ms total)
+
+[----------] 30 tests from PumpTest
+[ RUN      ] PumpTest.BootsIntoIDLE
+[       OK ] PumpTest.BootsIntoIDLE (0 ms)
+[ RUN      ] PumpTest.RateNotSet_AtBoot
+[       OK ] PumpTest.RateNotSet_AtBoot (0 ms)
+[ RUN      ] PumpTest.SetRate_StoresVolume
+[       OK ] PumpTest.SetRate_StoresVolume (0 ms)
+[ RUN      ] PumpTest.SetRate_StoresSpeed
+[       OK ] PumpTest.SetRate_StoresSpeed (0 ms)
+[ RUN      ] PumpTest.SetRate_SetsRateFlag
+[       OK ] PumpTest.SetRate_SetsRateFlag (0 ms)
+[ RUN      ] PumpTest.SetRate_StaysInIDLE
+[       OK ] PumpTest.SetRate_StaysInIDLE (0 ms)
+[ RUN      ] PumpTest.Start_WithoutSetRate_StaysIDLE
+[       OK ] PumpTest.Start_WithoutSetRate_StaysIDLE (0 ms)
+[ RUN      ] PumpTest.Start_AfterSetRate_GoesToINFUSING
+[       OK ] PumpTest.Start_AfterSetRate_GoesToINFUSING (0 ms)
+[ RUN      ] PumpTest.Pause_WhileInfusing_GoesPAUSED
+[       OK ] PumpTest.Pause_WhileInfusing_GoesPAUSED (0 ms)
+[ RUN      ] PumpTest.Pause_WhileIDLE_Ignored
+[       OK ] PumpTest.Pause_WhileIDLE_Ignored (0 ms)
+[ RUN      ] PumpTest.Start_WhilePaused_ResumesINFUSING
+[       OK ] PumpTest.Start_WhilePaused_ResumesINFUSING (0 ms)
+[ RUN      ] PumpTest.Pause_FreezesVolumeTracker
+[       OK ] PumpTest.Pause_FreezesVolumeTracker (0 ms)
+[ RUN      ] PumpTest.Stop_FromInfusing_GoesIDLE
+[       OK ] PumpTest.Stop_FromInfusing_GoesIDLE (0 ms)
+[ RUN      ] PumpTest.Stop_FromPaused_GoesIDLE
+[       OK ] PumpTest.Stop_FromPaused_GoesIDLE (0 ms)
+[ RUN      ] PumpTest.Stop_ClearsRateFlag
+[       OK ] PumpTest.Stop_ClearsRateFlag (0 ms)
+[ RUN      ] PumpTest.Blockage_WhileInfusing_GoesAlarm
+[       OK ] PumpTest.Blockage_WhileInfusing_GoesAlarm (0 ms)
+[ RUN      ] PumpTest.Blockage_TurnsLedOn
+[       OK ] PumpTest.Blockage_TurnsLedOn (0 ms)
+[ RUN      ] PumpTest.Blockage_TurnsBuzzerOn
+[       OK ] PumpTest.Blockage_TurnsBuzzerOn (0 ms)
+[ RUN      ] PumpTest.Blockage_FreezesVolumeTracker
+[       OK ] PumpTest.Blockage_FreezesVolumeTracker (0 ms)
+[ RUN      ] PumpTest.Blockage_WhileIDLE_Ignored
+[       OK ] PumpTest.Blockage_WhileIDLE_Ignored (0 ms)
+[ RUN      ] PumpTest.Resolved_FromAlarm_GoesINFUSING
+[       OK ] PumpTest.Resolved_FromAlarm_GoesINFUSING (0 ms)
+[ RUN      ] PumpTest.Resolved_TurnsLedOff
+[       OK ] PumpTest.Resolved_TurnsLedOff (0 ms)
+[ RUN      ] PumpTest.Resolved_TurnsBuzzerOff
+[       OK ] PumpTest.Resolved_TurnsBuzzerOff (0 ms)
+[ RUN      ] PumpTest.Resolved_ResumesVolumeTracker
+[       OK ] PumpTest.Resolved_ResumesVolumeTracker (0 ms)
+[ RUN      ] PumpTest.Resolved_WhileIDLE_Ignored
+[       OK ] PumpTest.Resolved_WhileIDLE_Ignored (0 ms)
+[ RUN      ] PumpTest.StepperTick_ReachesComplete
+[       OK ] PumpTest.StepperTick_ReachesComplete (0 ms)
+[ RUN      ] PumpTest.Stop_FromComplete_GoesIDLE
+[       OK ] PumpTest.Stop_FromComplete_GoesIDLE (0 ms)
+[ RUN      ] PumpTest.StateName_IDLE
+[       OK ] PumpTest.StateName_IDLE (0 ms)
+[ RUN      ] PumpTest.StateName_INFUSING
+[       OK ] PumpTest.StateName_INFUSING (0 ms)
+[ RUN      ] PumpTest.StateName_OCCLUSION_ALARM
+[       OK ] PumpTest.StateName_OCCLUSION_ALARM (0 ms)
+[----------] 30 tests from PumpTest (1 ms total)
+
+[----------] Global test environment tear-down
+[==========] 80 tests from 4 test suites ran. (1 ms total)
+[  PASSED  ] 80 tests.
+libgcov profiling error:/home/pradeek-inc-5827/zephyrproject/syringe_pump/build_test/CMakeFiles/syringe_pump_tests.dir/tests/test_PumpStateMachine.cpp.gcda:overwriting an existing profile data with a different checksum

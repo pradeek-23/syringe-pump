@@ -41,7 +41,7 @@ class VolumeTracker
 {
 public:
     // Motor and syringe constants
-    static const int32_t STEPS_PER_REV  = 3200;  // 200 x 16 microsteps
+    static const int32_t STEPS_PER_REV  = 1600;  // 200 x 16 microsteps
     static const int32_t UL_PER_REV     = 176;   // uL per revolution
     static const int32_t STEPS_PER_UL   = STEPS_PER_REV / UL_PER_REV; // = 18
 

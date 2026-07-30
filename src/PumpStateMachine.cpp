@@ -23,6 +23,7 @@ PumpStateMachine::PumpStateMachine(VolumeTracker& tracker,
     m_primingSteps       = 0;
     m_primingTargetSteps = PRIMING_VOLUME_UL *
                            VolumeTracker::STEPS_PER_UL;
+     m_currentPressure    = 0; 
 }
 
 // --------------------------------------------------
@@ -56,6 +57,11 @@ void PumpStateMachine::handleCommand(ParsedCommand cmd)
         default:
             break;
     }
+}
+
+void PumpStateMachine::updateCurrentPressure(int32_t pressure)
+{
+    m_currentPressure = pressure;
 }
 
 // --------------------------------------------------
@@ -97,6 +103,7 @@ void PumpStateMachine::stepperTick()
         {
             transitionTo(PumpState::COMPLETE);
         }
+        
         return;
     }
 }
@@ -256,10 +263,19 @@ void PumpStateMachine::doResolved()
         return;
     }
 
+    // Hysteresis gate: don't allow "resolved" to clear the alarm
+    // unless pressure has actually dropped back to a safe level.
+    // Prevents clearing via UART while the line is still occluded.
+    if (!m_alarmMgr.canClear(m_currentPressure))
+    {
+        printk("RESOLVED rejected - pressure still too high (%d)\n",
+               (int)m_currentPressure);
+        return;   // stay latched in OCCLUSION_ALARM
+    }
+
     m_alarmMgr.clearAlarm();
     transitionTo(PumpState::INFUSING);
 }
-
 // ══════════════════════════════════════════════════
 // STATE TRANSITIONS
 // ══════════════════════════════════════════════════

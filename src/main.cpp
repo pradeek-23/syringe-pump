@@ -2,6 +2,9 @@
 #include <zephyr/drivers/uart.h>
 #include <zephyr/drivers/gpio.h>
 #include <string.h>
+#include <zephyr/drivers/sensor.h>
+#include <zephyr/drivers/i2c.h>
+
 
 #include "CommandParser.hpp"
 #include "VolumeTracker.hpp"
@@ -20,6 +23,11 @@ static const struct gpio_dt_spec g_dir_pin =
     GPIO_DT_SPEC_GET(DT_NODELABEL(stepper_dir), gpios);
 static const struct gpio_dt_spec g_en_pin =
     GPIO_DT_SPEC_GET(DT_NODELABEL(stepper_en), gpios);
+
+
+
+const struct device* g_lps22hb =
+    DEVICE_DT_GET(DT_NODELABEL(lps22hb_press));
 
 static VolumeTracker    g_tracker(0, 0);
 static AlarmManager     g_alarmManager;
@@ -224,6 +232,10 @@ static void handleCommand(ParsedCommand cmd)
                 uart_send("ACK resolved");
                 uart_send("STATUS: infusing - resumed");
             }
+            else if (state == PumpState::OCCLUSION_ALARM)
+            {
+                uart_send("ERR: pressure still too high - cannot clear yet");
+            }
             else
                 uart_send("ERR: no active alarm");
             break;
@@ -241,6 +253,39 @@ static void handleCommand(ParsedCommand cmd)
         uart_send("Send STOP to reset");
     }
 }
+
+
+static int32_t readPressure()
+{
+    struct sensor_value pressure;
+    sensor_sample_fetch(g_lps22hb);
+    sensor_channel_get(g_lps22hb, SENSOR_CHAN_PRESS, &pressure);
+
+    return pressure.val1;   // whole kPa part only
+}
+
+
+static int setupPressureSensor()
+{
+    if (!device_is_ready(g_lps22hb))
+    {
+        uart_send("ERROR: LPS22HB device not ready");
+        return -1;
+    }
+    return 0;
+}
+
+static void raiseOcclusionAlarm(int32_t triggeringPressure)
+{
+    char msg[64];
+    snprintf(msg, sizeof(msg), "ALARM: occlusion detected at %d hPa", (int)triggeringPressure);
+    uart_send(msg);
+
+    ParsedCommand occlusion;
+    occlusion.type = CommandType::BLOCKAGE;
+    handleCommand(occlusion);   // same path the manual "blockage" UART command uses
+}
+
 
 static void uart_isr(const struct device* dev, void* user_data)
 {
@@ -261,6 +306,7 @@ int main(void)
 
     k_msleep(500);
     setupStepperPins();
+    setupPressureSensor();
 
     g_alarmManager.addObserver(&g_led);
     g_alarmManager.addObserver(&g_buzzer);
@@ -277,6 +323,9 @@ int main(void)
 
     while (true)
     {
+        int32_t currentPressureHpa = readPressure(); 
+        g_pump.updateCurrentPressure(currentPressureHpa);
+        //printk("Pressure: %d kPa\n", (int)currentPressureHpa);
         unsigned char byte = 0;
 
         while (ring_get(&byte))
@@ -286,6 +335,14 @@ int main(void)
                 ParsedCommand cmd = g_parser.parse();
                 handleCommand(cmd);
                 g_parser.reset();
+            }
+        }
+
+        if (g_pump.getCurrentState() == PumpState::INFUSING)   // was: if (state == PumpState::INFUSING)
+        {
+            if (g_alarmManager.checkPressure(currentPressureHpa))
+            {
+                raiseOcclusionAlarm(currentPressureHpa);
             }
         }
 

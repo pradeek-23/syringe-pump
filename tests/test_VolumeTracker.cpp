@@ -284,7 +284,7 @@ TEST(VolumeTrackerTest, StepsPerSecond_At25mLmin)
     // steps/sec = 416 * 18 = 7500
     VolumeTracker tracker(5000, 25);
 
-    EXPECT_EQ(tracker.getStepsPerSecond(), 7500);
+    EXPECT_EQ(tracker.getStepsPerSecond(), 3750);
 }
 
 TEST(VolumeTrackerTest, StepsPerSecond_At10mLmin)
@@ -294,5 +294,76 @@ TEST(VolumeTrackerTest, StepsPerSecond_At10mLmin)
     // steps/sec = 166 * 18 = 3000
     VolumeTracker tracker(5000, 10);
 
-    EXPECT_EQ(tracker.getStepsPerSecond(), 3000);
+    EXPECT_EQ(tracker.getStepsPerSecond(), 1500);
+}
+
+TEST(VolumeTrackerTest, ResetClearsFrozenFlag)
+{
+    VolumeTracker tracker(5000, 25);
+
+    tracker.freeze();
+    EXPECT_TRUE(tracker.isFrozen());
+
+    tracker.reset(5000, 25);
+
+    EXPECT_FALSE(tracker.isFrozen());
+}
+
+TEST(VolumeTrackerTest, ResumeWhenNotFrozen)
+{
+    VolumeTracker tracker(5000,25);
+
+    tracker.resume();
+
+    EXPECT_FALSE(tracker.isFrozen());
+}
+
+TEST(VolumeTrackerTest, TickWhileFrozenReturnsFalse)
+{
+    VolumeTracker tracker(5000,25);
+
+    tracker.freeze();
+
+    EXPECT_FALSE(tracker.tick());
+}
+
+TEST(VolumeTrackerTest, RemainingVolumeNeverNegative)
+{
+    VolumeTracker tracker(1,25);
+
+    for(int i=0;i<VolumeTracker::STEPS_PER_UL;i++)
+    {
+        tracker.tick();
+    }
+
+    EXPECT_EQ(tracker.getRemainingUL(),0);
+}
+
+TEST(VolumeTrackerTest, RemainingULClampsToZero_WhenTargetIsNegative)
+{
+    // No ticks yet, so delivered = 0.
+    // remaining = targetUL - delivered = -5 - 0 = -5
+    // getRemainingUL() must clamp this to 0, not return -5.
+    VolumeTracker tracker(-5, 25);
+
+    EXPECT_EQ(tracker.getRemainingUL(), 0);
+}
+
+TEST(VolumeTrackerTest, ResetAfterCompleteRestartsTracker)
+{
+    VolumeTracker tracker(1,25);
+
+    for(int i=0;i<VolumeTracker::STEPS_PER_UL;i++)
+    {
+        tracker.tick();
+    }
+
+    EXPECT_TRUE(tracker.isComplete());
+
+    tracker.reset(2,10);
+
+    EXPECT_FALSE(tracker.isComplete());
+    EXPECT_EQ(tracker.getDeliveredUL(),0);
+    EXPECT_EQ(tracker.getTargetUL(),2);
+    EXPECT_EQ(tracker.getSpeed(),10);
 }

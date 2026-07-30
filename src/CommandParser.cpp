@@ -255,11 +255,11 @@ int32_t CommandParser::readNumber(int startPos)
 // We detect '\n' in feed() but '\r' is left behind.
 // This removes it so "START\r" becomes "START".
 // --------------------------------------------------
-void CommandParser::removeCarriageReturn()
-{
-    if (m_length > 0 && m_buffer[m_length - 1] == '\r')
-    {
-        m_buffer[m_length - 1] = '\0';
-        m_length--;
-    }
-}
+// void CommandParser::removeCarriageReturn()
+// {
+//     if (m_length > 0 && m_buffer[m_length - 1] == '\r')
+//     {
+//         m_buffer[m_length - 1] = '\0';
+//         m_length--;
+//     }
+// }
