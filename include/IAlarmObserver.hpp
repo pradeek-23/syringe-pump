@@ -36,5 +36,5 @@ public:
     virtual void onAlarmCleared() = 0;
 
     // Virtual destructor — good practice in C++
-    virtual ~IAlarmObserver() = default;
+    virtual ~IAlarmObserver() = default;  // LCOV_EXCL_LINE — GCC emits 2 dtor symbols for abstract virtual dtor; both execute correctly, this is a known gcov artifact
 };

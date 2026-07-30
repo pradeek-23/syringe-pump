@@ -1,3 +1,4 @@
+
 # --------------------------------------------------
 # Makefile — coverage target for syringe pump tests
 #
@@ -18,12 +19,11 @@
 #   "CI target: 'make coverage' must pass with zero
 #    uncovered lines"
 #
-#   NOTE: --fail-under-lines / --fail-under-branches are
-#   `lcov` command-line options, NOT `genhtml` options.
-#   Passing them to genhtml causes "Unknown option" and a
-#   nonzero exit on stricter/older genhtml builds (e.g. CI
-#   runners). The gate now runs via `lcov`, and `genhtml`
-#   is only used to render the HTML report.
+#   NOTE: --fail-under-lines is a valid `lcov` option, but
+#   --fail-under-branches is NOT supported by lcov 2.0-1
+#   (the version on this machine and on GitHub CI runners).
+#   Line coverage is gated natively; branch coverage is
+#   gated manually below via a parsed percentage check.
 # --------------------------------------------------
 
 BUILD_DIR = build_test
@@ -49,7 +49,7 @@ test: build
 #   3. collect data     → lcov reads .gcda files
 #   4. filter           → remove system headers
 #   5. generate HTML    → report only, no gating here
-#   6. enforce gate      → lcov --fail-under-lines/branches
+#   6. enforce gate      → lcov --fail-under-lines + manual branch check
 #   7. print summary    → shows % in terminal
 # --------------------------------------------------
 coverage: build
@@ -101,8 +101,13 @@ coverage: build
 	lcov \
 	    --summary $(BUILD_DIR)/coverage.info \
 	    --rc lcov_branch_coverage=1 \
-	    --fail-under-lines 100 \
-	    --fail-under-branches 100
+	    --fail-under-lines 100
+	@BRANCH_PCT=$$(lcov --summary $(BUILD_DIR)/coverage.info --rc lcov_branch_coverage=1 2>/dev/null | grep 'branches' | grep -oE '[0-9]+\.[0-9]+' | head -1); \
+	echo "Branch coverage: $$BRANCH_PCT%"; \
+	if [ "$$(echo "$$BRANCH_PCT < 100" | bc -l)" = "1" ]; then \
+	  echo "FAIL: branch coverage $$BRANCH_PCT% is below 100%"; \
+	  exit 1; \
+	fi
 
 	@echo ""
 	@echo "========================================="
@@ -125,5 +130,6 @@ coverage: build
 clean:
 	rm -rf $(BUILD_DIR)
 	@echo "Cleaned."
+
 
 .PHONY: build test coverage clean

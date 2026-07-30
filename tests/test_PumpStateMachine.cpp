@@ -705,3 +705,21 @@ TEST_F(PumpTest, UnknownStateName)
 
     EXPECT_STREQ(pump->getStateName(), "UNKNOWN");
 }
+
+TEST_F(PumpTest, ResolvedRejectedWhenPressureStillHigh)
+{
+    doFullPriming();
+    sendCommand(CommandType::START);
+    ASSERT_EQ(pump->getCurrentState(), PumpState::INFUSING);
+
+    sendCommand(CommandType::BLOCKAGE);
+    ASSERT_EQ(pump->getCurrentState(), PumpState::OCCLUSION_ALARM);
+
+    // Pressure above PRESSURE_CLEAR_THRESHOLD (100) — canClear() must return false
+    pump->updateCurrentPressure(500);
+
+    sendCommand(CommandType::RESOLVED);
+
+    // Should stay latched — RESOLVED must be rejected
+    EXPECT_EQ(pump->getCurrentState(), PumpState::OCCLUSION_ALARM);
+}
