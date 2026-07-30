@@ -17,6 +17,13 @@
 #   as a real CI gate, per the spec requirement:
 #   "CI target: 'make coverage' must pass with zero
 #    uncovered lines"
+#
+#   NOTE: --fail-under-lines / --fail-under-branches are
+#   `lcov` command-line options, NOT `genhtml` options.
+#   Passing them to genhtml causes "Unknown option" and a
+#   nonzero exit on stricter/older genhtml builds (e.g. CI
+#   runners). The gate now runs via `lcov`, and `genhtml`
+#   is only used to render the HTML report.
 # --------------------------------------------------
 
 BUILD_DIR = build_test
@@ -41,8 +48,9 @@ test: build
 #   2. run tests        → generates .gcda files
 #   3. collect data     → lcov reads .gcda files
 #   4. filter           → remove system headers
-#   5. generate HTML    → ALSO enforces 100% coverage here
-#   6. print summary    → shows % in terminal
+#   5. generate HTML    → report only, no gating here
+#   6. enforce gate      → lcov --fail-under-lines/branches
+#   7. print summary    → shows % in terminal
 # --------------------------------------------------
 coverage: build
 	@echo ""
@@ -84,13 +92,21 @@ coverage: build
 	    $(BUILD_DIR)/coverage.info \
 	    --output-directory $(BUILD_DIR)/coverage_html \
 	    --branch-coverage \
-	    --title "Syringe Pump Coverage" \
+	    --title "Syringe Pump Coverage"
+
+	@echo ""
+	@echo "========================================="
+	@echo " Step 5: Enforcing 100% coverage gate..."
+	@echo "========================================="
+	lcov \
+	    --summary $(BUILD_DIR)/coverage.info \
+	    --rc lcov_branch_coverage=1 \
 	    --fail-under-lines 100 \
 	    --fail-under-branches 100
 
 	@echo ""
 	@echo "========================================="
-	@echo " Step 5: Coverage Summary"
+	@echo " Step 6: Coverage Summary"
 	@echo "========================================="
 	lcov \
 	    --summary $(BUILD_DIR)/coverage.info \
