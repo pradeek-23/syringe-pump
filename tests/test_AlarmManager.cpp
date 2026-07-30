@@ -257,3 +257,8 @@ TEST(AlarmManagerTest, CheckPressure_AboveThreshold_ButAlarmAlreadyActive_Return
     // re-trigger — it should return false.
     EXPECT_FALSE(manager.checkPressure(150));
 }
+
+TEST(IAlarmObserverTest, PolymorphicDeleteExercisesVirtualDestructor) {
+    IAlarmObserver* obs = new LEDNotifier(); // or BuzzerNotifier, or a test mock
+    delete obs; // deletion through base pointer triggers the deleting destructor path
+}
